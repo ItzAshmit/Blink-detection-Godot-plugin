@@ -192,9 +192,7 @@ func get_pos_from_cords(cords: Array) -> Vector2:
 
 ## Known issues and suggestions
 
-When switching from camera index 0 to index 1 and then back to index 0, the camera sometimes behaves differently than it did initially.
-
-Aside from that, there are no other known issues with the plugin.
+No known unfixed issues in this release
 
 # For advanced users: backend messages
 
