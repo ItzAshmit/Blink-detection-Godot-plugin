@@ -225,7 +225,8 @@ Data is transferred in this format:
 | `ERROR` | `RDIR` | `Cannot retrieve any type of runtime path` | Exception details. |
 | `GAME` | `STOP` | `Stopping the process` | Empty. |
 | `GAME` | `HB` | `Heartbeat received` | Empty. |
-| `ERROR` | `HB` | `Heartbeat not received for 5 seconds, stopping the process` | Empty. |
+| `ERROR` | `HB` | `Heartbeat received` | Empty. |
+| `ERROR` | `HBS` | `Heartbeat not received for 5 seconds, stopping the process` | Empty. |
 | `GAME` | `CC` | `Camera changed to index <camera index>` | Camera-open state as `True` or `False`. |
 | `ERROR` | `CCF` | `Failed to change camera to index <camera index>, changing to initial index` | Camera-open state as `True` or `False`. |
 | `GAME` | `CS` | `Camera changed successfully` | JSON array containing the initial camera index and selected index, such as `[0, 1]`. |
