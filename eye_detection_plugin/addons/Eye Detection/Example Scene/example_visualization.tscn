@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://cvf4m46yh8408"]
+
+[ext_resource type="Script" uid="uid://4y5dxw23s6jb" path="res://addons/Eye Detection/Example Scene/example_visualizations.gd" id="1_6677a"]
+
+[node name="Example Visualization" type="Node2D" unique_id=1929821871]
+script = ExtResource("1_6677a")
+type_of_steam = 2
