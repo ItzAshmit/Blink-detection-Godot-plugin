@@ -1,23 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
-# Bundle the MediaPipe model into the executable
+# Bundle the MediaPipe model and only the vision task files
 datas = [
     ('face_landmarker.task', '.'),
 ]
+datas += collect_data_files('mediapipe.tasks.python.vision')
 
-binaries = []
-hiddenimports = ['cv2', 'numpy']
+binaries = collect_dynamic_libs('mediapipe')
 
-
-tmp_ret = collect_all('mediapipe.tasks')
-datas += tmp_ret[0]
-binaries += tmp_ret[1]
-hiddenimports += tmp_ret[2]
+hiddenimports = (
+    ['cv2', 'numpy']
+)
 
 a = Analysis(
-    ['media_pipe_python_script.py'],
+    ['EyeDetectionHelper.py'],
     pathex=[],
     binaries=binaries,
     datas=datas,

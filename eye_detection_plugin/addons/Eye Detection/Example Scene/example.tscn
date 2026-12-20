@@ -29,8 +29,9 @@ script = ExtResource("1_dayeg")
 metadata/_custom_type_script = "uid://dupgl3gqi50lm"
 
 [node name="Example Visualization" parent="." unique_id=1101845530 node_paths=PackedStringArray("eye_detection") instance=ExtResource("3_yqagc")]
-layout_mode = 1
+position = Vector2(544, 344)
 eye_detection = NodePath("../EyeDetection")
+type_of_steam = 0
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=28784438]
 

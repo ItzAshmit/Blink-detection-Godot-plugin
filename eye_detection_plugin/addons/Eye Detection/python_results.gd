@@ -56,24 +56,35 @@ var _interpreter_path
 var _process_info: Dictionary
 var _stdio_stream: FileAccess
 var paused: bool = false
+var is_face_detectable:bool = true
 var is_camera_open: bool = false
+var is_detection_open: bool = false
 var right_eye_coords: Dictionary
 var left_eye_coords: Dictionary
+var stopping:bool = false
 
+## Emits when Camera has Opened
 signal camera_opened
 
+## Emits when available cameras has received from Backend with an Array of indexes available.
 signal available_cameras(cameras:Array)
 
+## Emits when camera index has changed
 signal camera_index_changed(past_index:int, new_index:int)
 
+## Emits when Detection has closed
 signal detection_closed
 
+## Emits when Eyes has closed
 signal eyes_closed
 
+## Emits when Eyes has opened
 signal eye_opened(Duration: float)
 
+## Emits every frame when not paused and return the state of face-detection
 signal face_detectable_state(State:bool)
 
+## Emit every frame when not paused and returns the whole received data from the Backend
 signal telemetry_received(RawText: String, Type: String, Code: String, Details: String, Extra: String)
 
 
@@ -85,7 +96,11 @@ func _ready() -> void:
 	
 
 func start_process() -> void:
-	stop_process()
+	if stopping:
+		return
+	
+	await stop_process()
+	
 	if OS.is_debug_build():
 		_interpreter_path = ProjectSettings.globalize_path(Interpreter_path)
 	else:
@@ -95,25 +110,27 @@ func start_process() -> void:
 		push_error("EyeTrackingService: Python interpreter not found at %s" % _interpreter_path)
 		return
 
-	_process_info = OS.execute_with_pipe(_interpreter_path,
-	[Closed_Threshold_Far,
-	Open_Threshold_Far,
-	OS.is_debug_build(),
-	Closed_Threshold_Near,
-	Open_Threshold_Near,
-	Far_Threshold,
-	Skip_Frames,
-	SEP,
-	],
-	false)
+	_process_info = OS.execute_with_pipe(_interpreter_path, [
+		str(Closed_Threshold_Far),
+		str(Open_Threshold_Far),
+		str(OS.is_debug_build()).to_lower(),
+		str(Closed_Threshold_Near),
+		str(Open_Threshold_Near),
+		str(Far_Threshold),
+		str(Skip_Frames),
+		SEP
+	], false)
 	
 	if _process_info.is_empty():
 		push_error("EyeTrackingService: Failed to initialize background process.")
 		return
 	_stdio_stream = _process_info["stdio"]
 	
+	
+	is_detection_open = true
 	heartbeat(2)
-
+	
+	
 
 
 func _process(_delta: float) -> void:
@@ -133,8 +150,9 @@ func _process(_delta: float) -> void:
 		var extra = segments[3].strip_edges()
 		
 		if status_code == "C" and not is_camera_open:
-			is_camera_open = true
-			camera_opened.emit()
+			if extra.to_lower() == "true":
+				is_camera_open = true
+				camera_opened.emit()
 		
 		if status_code == "CF":
 			var data = parse_json(extra)
@@ -144,7 +162,8 @@ func _process(_delta: float) -> void:
 		
 		if status_code == "CS":
 			var data = parse_json(extra)
-			if data:
+			if data and data.size() >= 2:
+				is_camera_open = true
 				camera_index_changed.emit(data[0], data[1])
 			
 			
@@ -166,12 +185,17 @@ func _process(_delta: float) -> void:
 			eyes_closed.emit()
 
 		if status_code == "D":
-			eye_opened.emit(float(extra))
+			if extra:
+				eye_opened.emit(float(extra))
 
 		if status_code == "NFF":
-			face_detectable_state.emit(false)
-		else:
-			face_detectable_state.emit(true)
+			if is_face_detectable:
+				is_face_detectable = false
+				face_detectable_state.emit(false)
+		elif status_code == "COR":
+			if not is_face_detectable:
+				is_face_detectable = true
+				face_detectable_state.emit(true)
 
 
 
@@ -179,7 +203,7 @@ func _process(_delta: float) -> void:
 			_log_telemetry(raw_line, msg_type, status_code, detail, extra)
 
 		if not Suppress_Errors and msg_type == "ERROR" and not status_code in  Exclude_Codes:
-			push_error("EyeTrackingService [Python]: ", detail)
+			push_error("EyeTrackingService [Python]: " + detail)
 
 func _log_telemetry(raw: String, type: String, code: String, msg: String, extra: String) -> void:
 	print("[%s] Code: %s| %s | %s" % [type, code, msg, extra])
@@ -209,10 +233,11 @@ var can_change_camera:bool = true
 func change_camera(camera_index:int) -> void:
 	if _process_info.is_empty() or not can_change_camera:
 		return
-	
+		
+	is_camera_open = false
 	can_change_camera = false
 	pause_process()
-	var line = "CHNAGE_CAMERA:" + str(camera_index)
+	var line = "CHANGE_CAMERA:" + str(camera_index)
 	_stdio_stream.store_line(line)
 	_stdio_stream.flush()
 	await get_tree().create_timer(1.5).timeout
@@ -220,10 +245,9 @@ func change_camera(camera_index:int) -> void:
 	await get_tree().create_timer(0.5).timeout
 	can_change_camera = true
 	
-	
 func heartbeat(sec:int):
-	while true:
-		if _process_info.is_empty():
+	while is_detection_open:
+		if _stdio_stream == null or _process_info.is_empty():
 			await get_tree().create_timer(0.1).timeout
 			continue
 		var line = "HEARTBEAT"
@@ -239,29 +263,36 @@ func parse_json(data):
 		var parsed_data = json.data
 		return parsed_data
 	else:
-		push_error("EyeTrackingService [Python]: ", json.get_error_message())
+		push_error("EyeTrackingService [Python]: " + json.get_error_message())
 		return null
 
 
-
 func stop_process() -> void:
-	if _process_info.is_empty():
+	if _process_info.is_empty() or _stdio_stream == null:
 		return
 	
+	if stopping:
+		return
+	
+	stopping = true
 	_stdio_stream.store_line("STOP")
 	_stdio_stream.flush()
+	
 
+	var deadline := Time.get_ticks_msec() + 2000
+	while OS.is_process_running(_process_info["pid"]) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	
+	is_detection_open = false
+	
 	if OS.is_process_running(_process_info["pid"]):
 		OS.kill(_process_info["pid"])
-
-	await get_tree().create_timer(1).timeout
-	
 	detection_closed.emit()
 	_process_info.clear()
 	_stdio_stream = null
-
-
+	stopping = false
+	is_camera_open = false
 
 
 func _exit_tree() -> void:
-	stop_process()
+	await stop_process()
