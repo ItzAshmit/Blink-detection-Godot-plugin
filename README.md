@@ -4,10 +4,6 @@
 
 ### Example scene included
 
-### Visual documentation
-
-[![Watch the demo](https://img.youtube.com/vi/kT5oXM1XOWc/maxresdefault.jpg)](https://www.youtube.com/watch?v=kT5oXM1XOWc)
-
 # Eye Detection for Godot 4
 
 > **Download the ZIP from Releases, extract it into your project folder, enable the plugin, and restart the project.**
